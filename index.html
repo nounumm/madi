@@ -226,6 +226,99 @@ button.select .icon { color: var(--muted-foreground); }
 #pager .count { color: var(--muted-foreground); font-size: 13px; margin-left: 8px; white-space: nowrap; }
 .jump { position: absolute; background: var(--jump); color: var(--jump-foreground); font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
         white-space: nowrap; pointer-events: none; display: none; z-index: 2; }
+
+/* 악보 만들기 */
+#maker { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--background); z-index: 10; }
+.mk-bar { background: var(--background); border-bottom: 1px solid var(--border); padding: calc(env(safe-area-inset-top) + 6px) 8px 6px;
+          display: flex; align-items: center; gap: 6px; }
+.mk-bar .title { font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
+.mk-bar .spacer { flex: 1; }
+#mkBack { padding-left: 8px; gap: 2px; }
+#mkBack.armed { background: var(--destructive); border-color: var(--destructive); color: #fff; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: calc(var(--radius) - 2px); background: var(--muted); }
+.seg button { min-height: 34px; padding: 0 12px; border: 0; box-shadow: none; background: transparent; color: var(--muted-foreground); }
+.seg button[aria-selected="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--shadow-xs); }
+.mk-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(380px, 460px) 1fr; }
+.mk-form { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 16px calc(env(safe-area-inset-bottom) + 80px); border-right: 1px solid var(--border); }
+.mk-preview { overflow: auto; -webkit-overflow-scrolling: touch; background: var(--muted); padding: 16px 16px calc(env(safe-area-inset-bottom) + 40px); }
+#mkFit { margin: 0 auto; overflow: hidden; }
+#mkScale { width: 794px; transform-origin: top left; }
+#mkSheet { width: 794px; background: #fff; border-radius: 4px; box-shadow: var(--shadow-sm); }
+#mkMsg p { margin: 0 0 8px; font-size: 13px; }
+#mkMsg .warn { color: #b45309; }
+#mkMsg .bad { color: var(--destructive); }
+#mkMsg .mk-busy { color: var(--primary-strong); font-weight: 600; }
+@media (max-width: 959px) {
+  .mk-body { grid-template-columns: 1fr; }
+  .mk-form { border-right: 0; }
+  .mk-body[data-tab="form"] .mk-preview, .mk-body[data-tab="preview"] .mk-form { display: none; }
+}
+@media (min-width: 960px) { #mkTabs { display: none; } }
+.mk-card h2 { font-size: 15px; }
+.mk-help { color: var(--muted-foreground); font-size: 13px; margin: -4px 0 12px; }
+.mk-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; min-width: 0; }
+.mk-field input, .mk-field select { width: 100%; font-size: 16px; }
+.mk-card > .mk-field + .mk-row { margin-top: 12px; }
+.mk-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.mk-row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 10px 0 12px; }
+.mk-pattern + .mk-pattern { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.mk-phead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; min-height: 40px; }
+.mk-phead .spacer { flex: 1; }
+.mk-help .icon { display: inline-block; vertical-align: -2px; margin-right: 2px; }
+.mk-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.mk-presets > span { font-size: 12px; color: var(--muted-foreground); margin-right: 2px; }
+.mk-chip { min-height: 32px; padding: 0 8px; gap: 6px; color: var(--muted-foreground); }
+.mk-chip span { display: inline-flex; align-items: center; }
+.mk-chip i { display: inline-block; width: 14px; }
+.mk-chip.on { border-color: var(--primary); color: var(--primary-strong); background: var(--primary-soft); }
+.mk-slots { display: grid; gap: 3px; }
+.mk-slot { min-width: 0; height: 52px; padding: 0; flex-direction: column; gap: 0; font-size: 20px; line-height: 1.1; }
+.mk-slot.beat { margin-left: 5px; }
+.mk-slot b { height: 24px; display: flex; align-items: center; }
+.mk-slot small { font-size: 10px; font-weight: 500; color: var(--muted-foreground); }
+.mk-slot[data-s="D"], .mk-slot[data-s="U"], .mk-slot[data-s="B"], .mk-slot[data-s="T"], .mk-slot[data-s="P"], .mk-slot[data-s="S"] {
+  background: var(--primary-soft); border-color: var(--primary); color: var(--primary-strong); }
+.mk-slot[data-s="X"] { background: var(--muted); border-color: var(--ring); }
+.mk-add { width: 100%; margin: 12px 0 16px; border-style: dashed; color: var(--muted-foreground); }
+.mk-card .mk-add { margin-bottom: 0; }
+.mk-shead { display: flex; align-items: center; gap: 8px; }
+.mk-sname { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.mk-tools { display: flex; gap: 2px; }
+.mk-icon { width: 36px; min-width: 36px; min-height: 36px; padding: 0; color: var(--muted-foreground); }
+.mk-icon:disabled { opacity: .35; cursor: default; }
+.mk-bars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mk-cell { position: relative; }
+.mk-cell span { position: absolute; left: 8px; top: 4px; font-size: 10px; color: var(--muted-foreground); pointer-events: none; font-variant-numeric: tabular-nums; }
+.mk-cell .mk-chordin { width: 100%; height: 52px; padding: 14px 8px 0; font-size: 16px; font-weight: 600; }
+.mk-barbtns { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.mk-barbtns button { min-height: 36px; padding: 0 10px; font-size: 13px; gap: 4px; }
+.mk-count { color: var(--muted-foreground); font-size: 13px; margin-left: 4px; }
+.mk-chord { display: grid; grid-template-columns: 64px minmax(0, 140px) 1fr; align-items: center; gap: 10px; padding: 6px 0; }
+.mk-chord + .mk-chord { border-top: 1px solid var(--border); }
+.mk-chord b { overflow: hidden; text-overflow: ellipsis; }
+.mk-chord input { width: 100%; font: 15px ui-monospace, Menlo, monospace; }
+.mk-chord small { font-size: 12px; color: var(--muted-foreground); }
+.mk-chord small.warn { color: #b45309; }
+.mk-chord small.bad { color: var(--destructive); }
+#make { font-weight: 600; }
+.mk-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mk-card > .mk-row.three { margin-top: 12px; }
+.mk-tog { width: 100%; justify-content: space-between; margin-top: 14px; padding: 0 12px; font-size: 14px; }
+.mk-phead .mk-tog { width: auto; margin: 0; min-height: 34px; gap: 8px; font-size: 13px; }
+.mk-phead .seg button { min-height: 30px; padding: 0 10px; font-size: 13px; }
+.mk-cell em { position: absolute; right: 6px; top: 3px; font-style: normal; font-size: 10px; font-weight: 700; color: var(--primary-strong); pointer-events: none; }
+.mk-cell.volta .mk-chordin { border-top: 2px solid var(--primary); }
+.mk-lyrics { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.mk-lyrics textarea { width: 100%; font: 15px/1.7 'SUIT', -apple-system, sans-serif; padding: 8px 12px; border: 1px solid var(--input);
+                      border-radius: calc(var(--radius) - 2px); background: transparent; color: var(--foreground); box-shadow: var(--shadow-xs); resize: vertical; }
+.mk-lyrics textarea:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px rgba(161, 161, 170, .45); }
+.mk-lyrics small { font-size: 12px; font-weight: 400; color: var(--muted-foreground); }
+.mk-lyrics small.bad { color: var(--destructive); }
+.mk-barbtns button.on { border-color: var(--primary); color: var(--primary-strong); background: var(--primary-soft); }
+.mk-jump > .mk-field + .mk-field, .mk-jump > .mk-row + .mk-field, .mk-jump > .mk-field + .mk-row { margin-top: 12px; }
+.mk-jump > .mk-row.two { margin: 12px 0 0; }
+.mk-jump > .mk-help { margin: 12px 0 0; }
+.mk-card > .mk-row + .mk-row { margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -233,6 +326,7 @@ button.select .icon { color: var(--muted-foreground); }
   <header>
     <h1>마디</h1>
     <button class="ghost" id="account">로그인</button>
+    <button id="make">악보 만들기</button>
     <button class="primary" id="add">PDF 추가</button>
     <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
   </header>
@@ -246,6 +340,7 @@ button.select .icon { color: var(--muted-foreground); }
     <div class="list" id="list"></div>
   </section>
   <p class="note">악보 프로그램(MuseScore, Guitar Pro 등)에서 내보낸 PDF를 넣으면 마디와 도돌이표를 읽어 BPM에 맞춰 넘깁니다. 스캔한 PDF는 아직 안 됩니다. 넣은 악보는 이 기기 안에 저장됩니다. 로그인하면 본인 계정에만 올라가서 다른 기기에서도 열립니다.</p>
+  <p class="note">「악보 만들기」: 코드 진행과 스트로크 패턴만 넣으면 Guitar Pro처럼 기타 TAB 악보(코드 다이어그램, 다운·업 표시)를 그려서 보관함에 넣습니다. 악보는 alphaTab(MPL 2.0)으로 그립니다.</p>
   <p class="note">아이패드: Safari 공유 버튼 → 「홈 화면에 추가」로 설치하면 인터넷 없이도 열립니다.</p>
 </section>
 
@@ -282,6 +377,27 @@ button.select .icon { color: var(--muted-foreground); }
     <button class="primary" id="recPlay">연습하기</button>
   </header>
   <div id="recBody"></div>
+</section>
+
+<section id="maker" hidden>
+  <header class="mk-bar">
+    <button class="ghost" id="mkBack">보관함</button>
+    <span class="title" id="mkHead">악보 만들기</span>
+    <div class="spacer"></div>
+    <div class="seg" id="mkTabs" role="tablist">
+      <button id="mkTabForm" role="tab" aria-selected="true">입력</button>
+      <button id="mkTabPreview" role="tab" aria-selected="false">미리보기</button>
+    </div>
+    <button id="mkExport">PDF 내보내기</button>
+    <button class="primary" id="mkSave">보관함에 저장</button>
+  </header>
+  <div class="mk-body" id="mkBody" data-tab="form">
+    <div class="mk-form" id="mkForm"></div>
+    <div class="mk-preview" id="mkPreview">
+      <div id="mkMsg" aria-live="polite"></div>
+      <div id="mkFit"><div id="mkScale"><div id="mkSheet"></div></div></div>
+    </div>
+  </div>
 </section>
 
 <section id="player" hidden>

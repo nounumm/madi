@@ -76,11 +76,12 @@ async function addFiles(files) {
   await renderLibrary();
   syncNow(true);  // 로그인돼 있으면 새 악보를 올린다
 }
-// PDF를 읽어 보관함에 넣는다. extra: 다른 기기에서 받은 설정(bpm, 순서 등)
+// PDF를 읽어 보관함에 넣는다. extra: 다른 기기에서 받은 설정(bpm, 순서 등).
+// 「악보 만들기」로 만든 악보는 마디 위치를 알고 있어서(extra.analysis) PDF를 다시 읽지 않는다
 async function importPdf(buf, title, extra = {}) {
   const task = pdfjs.getDocument({ data: new Uint8Array(buf.slice(0)) });
   const d = await task.promise;
-  const a = await analyzePdf(d, pdfjs.OPS);
+  const a = extra.analysis || await analyzePdf(d, pdfjs.OPS);
   const thumb = await makeThumb(d);
   task.destroy();
   const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now() + Math.random());
@@ -170,6 +171,12 @@ async function renderLibrary() {
       setTimeout(() => { del.classList.remove('armed'); del.innerHTML = TRASH; }, 3000);
     };
     info.append(meta);
+    if (s.source) {
+      const eb = el('button', 'rec-btn'); eb.textContent = '편집';
+      eb.setAttribute('aria-label', `${s.title} 편집`);
+      eb.onclick = () => openMaker(s);
+      info.append(eb);
+    }
     card.append(thumb, info, del);
     list.append(card);
   }
@@ -314,6 +321,40 @@ $('recBack').onclick = closeRecord;
 $('recPlay').onclick = () => { const id = recId; closeRecord(); openScore(id); };
 
 $('add').onclick = () => $('file').click();
+$('make').onclick = () => openMaker(null);
+
+// ---------- 악보 만들기 (maker.js, alphaTab은 처음 열 때 불러온다) ----------
+
+async function openMaker(s) {
+  const m = await import('./maker.js');
+  $('library').hidden = true;
+  m.openMaker({
+    source: s && s.source,
+    onSave: r => s ? replaceMade(s.id, r) : addMade(r),
+    onClose: () => { $('library').hidden = false; renderLibrary(); }
+  });
+}
+async function addMade(r) {
+  await importPdf(r.pdf, r.title, { analysis: r.analysis, source: r.source, bpm: r.bpm, order: r.analysis.order });
+  syncNow(true);
+}
+// 고친 악보는 PDF가 바뀌어 해시도 바뀐다. 이 기기 연습 기록은 새 해시로 옮기고, 서버의 옛 악보는 지움 표시
+async function replaceMade(id, r) {
+  const s = await getScore(id);
+  const oldKey = await ensureHash(s);
+  const hash = await pdfHash(r.pdf);
+  const task = pdfjs.getDocument({ data: new Uint8Array(r.pdf.slice(0)) });
+  let thumb = null;
+  try { thumb = await makeThumb(await task.promise); } finally { task.destroy(); }
+  Object.assign(s, { pdf: r.pdf, hash, analysis: r.analysis, source: r.source, title: r.title, bpm: r.bpm, order: r.analysis.order, thumb, updated: Date.now() });
+  await putScore(s);
+  if (hash && hash !== oldKey) {
+    const p = await getPractice(oldKey);
+    if (p) { await putPractice({ ...p, key: hash, title: r.title }); await delPractice(oldKey); markPending(hash); }
+    if (!(await allScores()).some(o => o.id !== id && (o.hash || o.id) === oldKey)) queueScoreDelete(oldKey);
+  }
+  syncNow(true);
+}
 $('file').onchange = e => { const files = [...e.target.files]; e.target.value = ''; addFiles(files); };
 
 // ---------- 연습 화면 ----------
@@ -910,7 +951,10 @@ const syncSoon = () => flushPractice().then(() => syncNow());
 const isHash = k => /^[0-9a-f]{64}$/.test(k);
 const isOpen = s => !!(M && rec && rec.id === s.id);
 const scoreMeta = s => ({ title: s.title, bpm: s.bpm, order: s.order, click: s.click !== false, countin: s.countin !== false,
-                          added: s.added || 0, updated: s.updated || s.added || 0 });
+                          added: s.added || 0, updated: s.updated || s.added || 0,
+                          // 만든 악보: 받는 기기에서 PDF를 다시 읽지 않도록 마디 위치를, 편집하도록 원본을 같이 올린다
+                          // JSON을 한 번 거쳐 Firestore가 받지 않는 undefined를 없앤다
+                          ...(s.source ? JSON.parse(JSON.stringify({ source: s.source, analysis: s.analysis })) : {}) });
 const META_KEYS = ['title', 'bpm', 'order', 'click', 'countin'];
 function queueScoreDelete(key) {
   if (!isHash(key)) return;
@@ -956,6 +1000,7 @@ async function syncScores() {
       if (await pdfHash(buf) !== srv.key) continue;  // 받다가 깨졌으면 다음에 다시
       const extra = { added: srv.added || Date.now(), updated: srv.updated || 0 };
       for (const m of META_KEYS) if (srv[m] !== undefined) extra[m] = srv[m];
+      if (srv.analysis && srv.source) Object.assign(extra, { analysis: srv.analysis, source: srv.source });
       await importPdf(buf, srv.title || '악보', extra);
       changed = true;
     } finally { busy.hidden = true; busy.textContent = ''; }
@@ -1029,7 +1074,7 @@ renderLibrary();
 
 // 시험용 손잡이 (화면 동작에는 쓰지 않음)
 window.scoreApp = {
-  addFiles, openScore, allScores,
+  addFiles, openScore, allScores, openMaker,
   get state() { return { playing, songTime, seq, starts, durs, layoutKey, slots, bpm }; },
   get practice() { return practice; }, flushPractice, openRecord, syncNow, viewAllPractice, deviceId, closeRecord, renderLibrary,
   setClock(c) { ctx = c; }, play, pause, render, schedule, setBpm, moveTo, goToPage
