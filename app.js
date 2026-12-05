@@ -76,12 +76,23 @@ async function addFiles(files) {
   await renderLibrary();
   syncNow(true);  // 로그인돼 있으면 새 악보를 올린다
 }
+// PDF 안에 마디 위치·연주 순서가 들어 있으면 꺼낸다 (Info의 MadiAnalysis, base64 JSON).
+// 그림으로 된 PDF(alphaTab 등으로 직접 그린 악보)도 자동 넘김이 되게 하려는 것
+async function embeddedAnalysis(d) {
+  try {
+    const custom = (await d.getMetadata()).info?.Custom;
+    const raw = custom instanceof Map ? custom.get('MadiAnalysis') : custom?.MadiAnalysis;
+    if (typeof raw !== 'string') return null;
+    const a = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw), c => c.charCodeAt(0))));
+    return a.measures?.length && a.pages?.length === d.numPages ? a : null;
+  } catch { return null; }
+}
 // PDF를 읽어 보관함에 넣는다. extra: 다른 기기에서 받은 설정(bpm, 순서 등).
 // 「악보 만들기」로 만든 악보는 마디 위치를 알고 있어서(extra.analysis) PDF를 다시 읽지 않는다
 async function importPdf(buf, title, extra = {}) {
   const task = pdfjs.getDocument({ data: new Uint8Array(buf.slice(0)) });
   const d = await task.promise;
-  const a = extra.analysis || await analyzePdf(d, pdfjs.OPS);
+  const a = extra.analysis || await embeddedAnalysis(d) || await analyzePdf(d, pdfjs.OPS);
   const thumb = await makeThumb(d);
   task.destroy();
   const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now() + Math.random());
